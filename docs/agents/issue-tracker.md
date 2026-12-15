@@ -1,0 +1,75 @@
+# Issue tracker: GitHub
+
+Карты решений, спецификации и тикеты проекта хранятся в [GitHub Issues репозитория AntowQa/ai-for-developers-project-387](https://github.com/AntowQa/ai-for-developers-project-387/issues). Use the `gh` CLI for all operations.
+
+## Conventions
+
+- **Create an issue**: `gh issue create --title "..." --body "..."`. For a multi-line body, use `--body-file <path>`.
+- **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
+- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
+- **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
+- **Blocking**: GitHub's **native issue dependencies**, the canonical, UI-visible representation. Add an edge with `gh issue create --blocked-by <n>,<n> ...` or `gh issue edit <child> --add-blocked-by <blocker>` (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
+- **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable). `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
+- **Comment on an issue**: `gh issue comment <number> --body "..."`
+- **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
+- **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
+
+Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
+
+File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
+
+## Pull requests as a triage surface
+
+**PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
+
+When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
+
+- **Read a PR**: `gh pr view <number>`, then `gh pr view <number> --comments` (off a TTY, `--comments` prints only the comments, not the body), and `gh pr diff <number>` for the diff.
+- **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.
+- **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
+
+GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
+
+## When a skill says "publish to the issue tracker"
+
+Create a GitHub issue.
+
+## When a skill says "fetch the relevant ticket"
+
+Read it as in **Read an issue** above.
+
+## Wayfinding operations
+
+Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
+
+- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
+- **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Blocking**: see **Blocking** under Conventions.
+- **Frontier query**: list the map's open sub-issues with no assignee and no open blocker, in map order; the first wins. `gh api --paginate repos/{owner}/{repo}/issues/<map>/sub_issues --jq '.[] | select(.state == "open" and (.assignees | length) == 0 and .issue_dependencies_summary.blocked_by == 0) | "#\(.number) \(.title)"'`. Without sub-issues, read the children from the map's task list instead, and drop any with an assignee or an open issue in its `Blocked by` line.
+- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
+- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+
+## Решения первого проекта
+
+В проекте 386 [карта решений №2](https://github.com/AntowQa/ai-for-developers-project-386/issues/2) связывает обсуждения со [спецификацией №9](https://github.com/AntowQa/ai-for-developers-project-386/issues/9). Согласованные ответы приведены в комментариях к вопросам.
+
+- [Какие данные описывают тип встречи и запись?](https://github.com/AntowQa/ai-for-developers-project-386/issues/3#issuecomment-7454934096)
+- [Какие старты предлагает календарь на ближайшие 14 дней?](https://github.com/AntowQa/ai-for-developers-project-386/issues/4#issuecomment-7455004973)
+- [Что получают гости при попытке занять пересекающиеся слоты?](https://github.com/AntowQa/ai-for-developers-project-386/issues/5#issuecomment-7455023653)
+- [Какой HTTP-контракт нужен гостю и владельцу?](https://github.com/AntowQa/ai-for-developers-project-386/issues/6#issuecomment-7455059650)
+- [Как доказать работу первой функции через контрактную цепочку?](https://github.com/AntowQa/ai-for-developers-project-386/issues/7#issuecomment-7455083010)
+- [Какие проверки доказывают, что правило бронирования соблюдается?](https://github.com/AntowQa/ai-for-developers-project-386/issues/8#issuecomment-7455122240)
+
+[Требования к автономному Docker-образу и демо на Render](https://github.com/AntowQa/ai-for-developers-project-386/issues/22) выполнены в [PR №23](https://github.com/AntowQa/ai-for-developers-project-386/pull/23).
+
+## Коммиты первой реализации бронирования
+
+| Тикет | Что реализовано | Коммиты |
+| --- | --- | --- |
+| [#9](https://github.com/AntowQa/ai-for-developers-project-386/issues/9) | Сквозной сценарий | [3a69205](https://github.com/AntowQa/ai-for-developers-project-386/commit/3a69205) |
+| [#10](https://github.com/AntowQa/ai-for-developers-project-386/issues/10) | Каталог и контрактная цепочка | [745d7e6](https://github.com/AntowQa/ai-for-developers-project-386/commit/745d7e6), [20020a1](https://github.com/AntowQa/ai-for-developers-project-386/commit/20020a1), [b002095](https://github.com/AntowQa/ai-for-developers-project-386/commit/b002095) |
+| [#11](https://github.com/AntowQa/ai-for-developers-project-386/issues/11) | Создание типа встречи | [056cce4](https://github.com/AntowQa/ai-for-developers-project-386/commit/056cce4), [31bf6f9](https://github.com/AntowQa/ai-for-developers-project-386/commit/31bf6f9) |
+| [#12](https://github.com/AntowQa/ai-for-developers-project-386/issues/12) | Свободные слоты и обновление календаря | [85c78cf](https://github.com/AntowQa/ai-for-developers-project-386/commit/85c78cf), [6610539](https://github.com/AntowQa/ai-for-developers-project-386/commit/6610539) |
+| [#13](https://github.com/AntowQa/ai-for-developers-project-386/issues/13) | Подтверждение записи и конфликты | [75602ab](https://github.com/AntowQa/ai-for-developers-project-386/commit/75602ab), [fea4083](https://github.com/AntowQa/ai-for-developers-project-386/commit/fea4083), [59595e0](https://github.com/AntowQa/ai-for-developers-project-386/commit/59595e0), [31bf6f9](https://github.com/AntowQa/ai-for-developers-project-386/commit/31bf6f9) |
+| [#14](https://github.com/AntowQa/ai-for-developers-project-386/issues/14) | Предстоящие встречи владельца | [0665b51](https://github.com/AntowQa/ai-for-developers-project-386/commit/0665b51) |
+| [#15](https://github.com/AntowQa/ai-for-developers-project-386/issues/15) | Настройка release-please | [15fc479](https://github.com/AntowQa/ai-for-developers-project-386/commit/15fc479) |
