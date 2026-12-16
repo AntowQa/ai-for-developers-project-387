@@ -4,6 +4,8 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 
+bash scripts/test-pr-budget.sh
+
 export DATABASE_URL="${DATABASE_URL:-postgres://booking:booking@127.0.0.1:54330/booking?sslmode=disable}"
 
 (cd web && pnpm install --frozen-lockfile)
@@ -25,4 +27,4 @@ done
 docker compose -f compose.yaml -f compose.check.yaml up -d --wait postgres
 (cd api && go test -count=1 ./...)
 pnpm --dir web exec playwright install chromium --only-shell
-(cd api && go test -count=1 -tags browser -run '^TestBookingInBrowser$' ./internal/app)
+(cd api && go test -v -count=1 -tags browser -run '^TestBookingInBrowser$' ./internal/app)

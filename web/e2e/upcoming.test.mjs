@@ -4,12 +4,20 @@ import { chromium } from "playwright";
 
 test("владелец видит подтверждённые встречи до окончания и ищет их по имени или email", async (t) => {
   const browser = await chromium.launch();
-  t.after(() => browser.close());
   const context = await browser.newContext({
     baseURL: process.env.BOOKING_BASE_URL,
     timezoneId: "America/Los_Angeles",
   });
   context.setDefaultTimeout(5000);
+  const evidence = process.env.EVIDENCE_DIR;
+  if (evidence) await context.tracing.start({ screenshots: true, snapshots: true });
+  t.after(async () => {
+    try {
+      if (evidence) await context.tracing.stop({ path: `${evidence}/upcoming.zip` });
+    } finally {
+      await browser.close();
+    }
+  });
   const page = await context.newPage();
 
   for (const [time, name, email, comment] of [
@@ -64,6 +72,7 @@ test("владелец видит подтверждённые встречи д
   await search.fill("   ");
   assert.deepEqual(await emails.allTextContents(), allGuests);
   await search.fill("@EXAMPLE.n");
+  if (evidence) await page.screenshot({ path: `${evidence}/search.png`, fullPage: true });
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
   await search.fill("eRA");
   assert.deepEqual(await emails.allTextContents(), ["vera@example.org", "lee@example.net"]);
