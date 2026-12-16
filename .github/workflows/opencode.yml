@@ -41,6 +41,7 @@ jobs:
       issues: write
       pull-requests: write
     outputs:
+      start_sha: ${{ steps.source.outputs.start_sha }}
       reason: ${{ steps.source.outputs.reason || (steps.reply.outcome == 'failure' && 'infra') || steps.model.outputs.reason }}
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +67,7 @@ jobs:
             ' <<< "$pr" >/dev/null || exit 0
             branch=$(jq -r .head.ref <<< "$pr")
             ref=$(jq -r .head.sha <<< "$pr")
+            echo "start_sha=$ref" >> "$GITHUB_OUTPUT"
             attempts=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" \
               | jq -ef policy/scripts/pr-attempts.jq)
             echo "PR #$NUMBER: $attempts / 2"
@@ -180,6 +182,7 @@ jobs:
       - name: Report without model
         env:
           GH_TOKEN: ${{ github.token }}
+          START_SHA: ${{ needs.agent.outputs.start_sha }}
           REASON: ${{ needs.agent.outputs.reason || 'infra' }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -188,4 +191,8 @@ jobs:
             sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.sha)
           fi
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          gh issue comment "$NUMBER" --body "Нужен человек — **$REASON**. SHA $sha. [Логи]($url). Проверьте причину перед повторным запуском."
+          detail=""
+          if [[ -n "$START_SHA" && "$START_SHA" != "$sha" ]]; then
+            detail=" Запуск начат на $START_SHA."
+          fi
+          gh issue comment "$NUMBER" --body "Нужен человек — **$REASON**. Последний SHA $sha.$detail [Логи]($url). Проверьте причину перед повторным запуском."
