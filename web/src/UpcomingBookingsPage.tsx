@@ -46,6 +46,7 @@ export function UpcomingBookingsPage() {
     };
   }, []);
 
+  const hasBookings = bookings && bookings.length > 0;
   const query = search.trim().toLowerCase();
   const matchingBookings = query
     ? bookings?.filter(
@@ -58,7 +59,7 @@ export function UpcomingBookingsPage() {
     <main className="shell page">
       <header className="page-heading">
         <h1>Предстоящие встречи</h1>
-        {bookings && bookings.length > 0 && (
+        {hasBookings && (
           <label className="block">
             Поиск по имени или email
             <input
@@ -77,6 +78,14 @@ export function UpcomingBookingsPage() {
           <CalendarDays aria-hidden="true" />
           <h2>Пока нет предстоящих встреч.</h2>
           <p>Здесь появятся встречи, когда гости выберут время и подтвердят запись.</p>
+        </div>
+      )}
+      {hasBookings && matchingBookings?.length === 0 && (
+        <div className="panel flow">
+          <p role="status">Ничего не найдено</p>
+          <button type="button" className="button" onClick={() => setSearch("")}>
+            Сбросить поиск
+          </button>
         </div>
       )}
       {matchingBookings && matchingBookings.length > 0 && (
