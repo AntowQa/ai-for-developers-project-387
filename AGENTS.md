@@ -1,6 +1,12 @@
 # Агенты
 
-Запускайте `mise run check` из корня репозитория. Эту же команду выполняет CI. Команды запуска и первого входа описаны в [README](README.md#команды).
+Выполняйте команды из корня репозитория.
+
+- Подготовка окружения — `mise trust`, `mise install`, `mise run setup`.
+- Запуск приложения — `docker compose up -d --build`.
+- Полная проверка, как в CI, — `mise run check`.
+- Линтеры — `(cd api && golangci-lint run)` и `pnpm --dir web exec oxlint .`.
+- Тесты — `pnpm --dir web test` и `(cd api && go test -count=1 ./...)`. Перед тестами Go запустите `docker compose -f compose.yaml -f compose.check.yaml up -d --wait postgres` и используйте `DATABASE_URL` из `mise.toml`.
 
 ## Устройство
 
@@ -18,7 +24,7 @@
 
 ## Agent skills
 
-Скиллы Мэтта Покока установлены для Codex в `.agents/skills/`. Для обсуждения используйте `wayfinder`, для записи спецификации — `to-spec`, для разбивки на тикеты — `to-tickets`, для реализации согласованной спецификации — `implement-spec`.
+Скиллы Мэтта Покока для Codex и OpenCode хранятся в `.agents/skills/`. Для обсуждения используйте `wayfinder`, для записи спецификации — `to-spec`, для разбивки на тикеты — `to-tickets`, для реализации согласованной спецификации — `implement-spec`.
 
 ### Трекер
 
