@@ -9,6 +9,7 @@ type UpcomingBooking = components["schemas"]["UpcomingBooking"];
 export function UpcomingBookingsPage() {
   const [bookings, setBookings] = useState<UpcomingBooking[]>();
   const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,10 +46,30 @@ export function UpcomingBookingsPage() {
     };
   }, []);
 
+  const hasBookings = bookings && bookings.length > 0;
+  const query = search.trim();
+  const pattern = query ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu") : null;
+  const matchingBookings = pattern
+    ? bookings?.filter(
+        ({ guestName, guestEmail }) => pattern.test(guestName) || pattern.test(guestEmail),
+      )
+    : bookings;
+
   return (
     <main className="shell page">
       <header className="page-heading">
         <h1>Предстоящие встречи</h1>
+        {hasBookings && (
+          <label className="block">
+            Поиск по имени или email
+            <input
+              type="search"
+              className="field"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+        )}
       </header>
       {failed && <p role="alert">Не удалось загрузить записи. Обновите страницу.</p>}
       {!bookings && !failed && <p role="status">Загружаем записи…</p>}
@@ -59,9 +80,17 @@ export function UpcomingBookingsPage() {
           <p>Здесь появятся встречи, когда гости выберут время и подтвердят запись.</p>
         </div>
       )}
-      {bookings && bookings.length > 0 && (
+      {hasBookings && matchingBookings?.length === 0 && (
+        <div className="panel flow">
+          <p role="status">Ничего не найдено</p>
+          <button type="button" className="button" onClick={() => setSearch("")}>
+            Сбросить поиск
+          </button>
+        </div>
+      )}
+      {matchingBookings && matchingBookings.length > 0 && (
         <ol className="grid gap-4">
-          {bookings.map((booking) => (
+          {matchingBookings.map((booking) => (
             <li key={booking.id} className="panel flow">
               <h2>{booking.eventTypeTitle}</h2>
               <MeetingTime slot={booking} timeZone={booking.timeZone} />
