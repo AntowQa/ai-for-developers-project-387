@@ -71,6 +71,11 @@ export function UpcomingBookingsPage() {
           </label>
         )}
       </header>
+      {hasBookings && query && matchingBookings && bookings && (
+        <p role="status">
+          Найдено: {matchingBookings.length} из {bookings.length}
+        </p>
+      )}
       {failed && <p role="alert">Не удалось загрузить записи. Обновите страницу.</p>}
       {!bookings && !failed && <p role="status">Загружаем записи…</p>}
       {bookings?.length === 0 && (
