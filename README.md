@@ -105,8 +105,8 @@ docker run --rm -p 127.0.0.1:9091:9091 -e PORT=9091 booking-387
 
 Владелец репозитория может попросить агента разобрать задачу или внести правки. Начните новый комментарий к issue, PR или строке diff с `/oc` или `/opencode` и напишите запрос через пробел.
 
-    /oc explain this issue
-    /opencode запусти скилл to-spec по обсуждению этого issue
+    /oc разбери обращение по скиллу triage, предложи следующий шаг, код пока не меняй
+    /opencode запусти скилл to-spec по описанию и всей переписке в этом issue
 
 [Воркфлоу OpenCode](.github/workflows/opencode.yml) принимает только события `issue_comment` и `pull_request_review_comment` с действием `created`. Правки комментариев, сообщения ботов и PR из форков пропускаются. Для каждого номера issue или PR одновременно работает один агент. Лимит запуска — 20 минут.
 
@@ -115,6 +115,17 @@ docker run --rm -p 127.0.0.1:9091:9091 -e PORT=9091 booking-387
 В [задаче №1](https://github.com/AntowQa/ai-for-developers-project-387/issues/1) команда [`/oc explain this issue`](https://github.com/AntowQa/ai-for-developers-project-387/issues/1#issuecomment-7775864705) запустила [воркфлоу в Actions](https://github.com/AntowQa/ai-for-developers-project-387/actions/runs/49831642433). Агент [объяснил задачу и перечислил доступные навыки](https://github.com/AntowQa/ai-for-developers-project-387/issues/1#issuecomment-7775906170).
 
 В [секретах Actions](https://github.com/AntowQa/ai-for-developers-project-387/settings/secrets/actions) нужны `OPENCODE_API_KEY` для модели и `AGENT_GITHUB_TOKEN` для отправки веток и создания PR. Выпустите короткоживущий fine-grained токен только для этого репозитория с правами `Contents` и `Pull requests` уровня `Read and write`. Для комментариев и задач используется встроенный `GITHUB_TOKEN`.
+
+### От обращения до согласованных тикетов
+
+1. Владелец репозитория открывает issue и описывает потребность своими словами. [Автотриаж](.github/workflows/opencode-triage.yml) запускается на `issues.opened` без команды `/oc`. Агент сверяет обращение с приложением, предлагает следующий шаг и оставляет вопросы в комментарии. При нехватке данных ставит `needs-info`, иначе — `needs-triage`.
+2. Ответьте в этом же issue. Для повторного разбора вызовите `/oc` вручную. Когда поведение и границы проверок ясны, попросите `to-spec` опубликовать спецификацию. Проверьте основной сценарий, отказ или отсутствие результата и соседний сценарий, который должен сохраниться.
+3. В исходном обсуждении попросите `/oc по спецификации #N предложи разбивку через to-tickets`. Проверьте зависимости и подтвердите разбивку. Попросите агента опубликовать тикеты как дочерние задачи спецификации.
+4. Прочитайте опубликованные задачи и подтвердите объём отдельным комментарием в исходном issue со ссылками на спецификацию и тикеты. Передайте ссылку на комментарий в `implement-spec` для PR реализации. Существенные изменения согласуйте заново.
+
+Автотриаж принимает только обращения от владельца репозитория и пропускает ботов и задачи с [метками](docs/agents/triage-labels.md) `ready-for-agent` или `ready-for-human` на момент открытия. У него есть 10 минут, права `contents: read` и `issues: write`. Автоматический и ручной разбор одного issue используют общую очередь. Статус виден в [Actions → OpenCode Triage](https://github.com/AntowQa/ai-for-developers-project-387/actions/workflows/opencode-triage.yml).
+
+В задании `agent` ручного воркфлоу право `issues: write` позволяет публиковать спецификацию и тикеты через `gh`. Шаг передаёт встроенный `GITHUB_TOKEN` как `GH_TOKEN`. [GitHub не запускает новые воркфлоу на событие открытия issue этим токеном](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow). Для проверки фильтра меток создайте задачу вручную с `ready-for-agent` сразу при открытии. В Actions задание `triage` должно получить статус `skipped`.
 
 ## Выпуски
 
