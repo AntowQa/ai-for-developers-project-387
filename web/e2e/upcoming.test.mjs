@@ -5,15 +5,16 @@ import { chromium } from "playwright";
 test("владелец видит подтверждённые встречи до окончания и ищет их по имени или email", async (t) => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     baseURL: process.env.BOOKING_BASE_URL,
     timezoneId: "America/Los_Angeles",
   });
-  page.setDefaultTimeout(5000);
+  context.setDefaultTimeout(5000);
+  const page = await context.newPage();
 
   for (const [time, name, email, comment] of [
     ["12:30", "Vera Lee", "lee@example.net"],
-    ["12:00", "Юрий", "yuri@example.net"],
+    ["12:00", "Юрий ΚΩΣΤΑΣ", "yuri@example.net"],
     ["11:30", "Вера", "vera@example.org", "Вопрос о расписании"],
   ]) {
     await page.goto("/booking");
@@ -42,6 +43,10 @@ test("владелец видит подтверждённые встречи д
   await booking.getByText("vera@example.org", { exact: true }).waitFor();
   await booking.getByText("Вопрос о расписании", { exact: true }).waitFor();
 
+  const unfiltered = await context.newPage();
+  await unfiltered.goto(page.url());
+  await unfiltered.getByText("lee@example.net", { exact: true }).waitFor();
+
   const endsAt = new Date("2026-12-10T09:00:00Z");
   await page.clock.fastForward(endsAt.getTime() - listOpened.getTime() - 1);
   await booking.waitFor({ state: "visible" });
@@ -50,6 +55,10 @@ test("владелец видит подтверждённые встречи д
   assert.deepEqual(await emails.allTextContents(), allGuests);
 
   const search = page.getByRole("searchbox", { name: "Поиск по имени или email" });
+  await search.fill("ΚΩΣ");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await search.fill(".*");
+  assert.deepEqual(await emails.allTextContents(), []);
   await search.fill("  еР  ");
   assert.deepEqual(await emails.allTextContents(), ["vera@example.org"]);
   await search.fill("   ");
@@ -88,8 +97,10 @@ test("владелец видит подтверждённые встречи д
 
   await search.fill("lee");
   assert.deepEqual(await emails.allTextContents(), ["lee@example.net"]);
+  await unfiltered.getByText("lee@example.net", { exact: true }).waitFor();
   await page.clock.fastForward(30 * 60 * 1000);
   await page.getByText(empty, { exact: true }).waitFor();
+  await unfiltered.getByText(empty, { exact: true }).waitFor();
   assert.equal(await noMatches.count(), 0);
   assert.equal(await reset.count(), 0);
   assert.equal(await search.count(), 0);

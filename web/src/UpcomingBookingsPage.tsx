@@ -47,11 +47,11 @@ export function UpcomingBookingsPage() {
   }, []);
 
   const hasBookings = bookings && bookings.length > 0;
-  const query = search.trim().toLowerCase();
-  const matchingBookings = query
+  const query = search.trim();
+  const pattern = query ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu") : null;
+  const matchingBookings = pattern
     ? bookings?.filter(
-        ({ guestName, guestEmail }) =>
-          guestName.toLowerCase().includes(query) || guestEmail.toLowerCase().includes(query),
+        ({ guestName, guestEmail }) => pattern.test(guestName) || pattern.test(guestEmail),
       )
     : bookings;
 
