@@ -98,6 +98,8 @@ jobs:
           if [[ "$IS_PR" == true ]]; then
             test "$(git rev-parse HEAD)" = "$REF"
             git switch -c "$BRANCH"
+            git config --local "branch.$BRANCH.remote" origin
+            git config --local "branch.$BRANCH.merge" "refs/heads/$BRANCH"
           fi
           npm install --global @opencode/cli@2.5.1
           mkdir -p ~/.agents/skills
