@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
 
-test("подтверждённая гостем встреча видна владельцу до окончания", async (t) => {
+test("владелец видит подтверждённые встречи до окончания и ищет их по имени или email", async (t) => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({
@@ -10,15 +11,21 @@ test("подтверждённая гостем встреча видна вла
   });
   page.setDefaultTimeout(5000);
 
-  await page.goto("/booking");
-  await page.getByRole("button", { name: "Консультация", exact: true }).click();
-  await page.getByRole("button", { name: /^10 декабря/ }).click();
-  await page.getByRole("button", { name: "11:30", exact: true }).click();
-  await page.getByLabel("Имя", { exact: true }).fill("Вера");
-  await page.getByLabel("Email", { exact: true }).fill("vera@example.org");
-  await page.getByLabel("Комментарий").fill("Вопрос о расписании");
-  await page.getByRole("button", { name: "Подтвердить" }).click();
-  await page.getByRole("heading", { name: "Запись подтверждена" }).waitFor();
+  for (const [time, name, email, comment] of [
+    ["12:30", "Vera Lee", "lee@example.net"],
+    ["12:00", "Юрий", "yuri@example.net"],
+    ["11:30", "Вера", "vera@example.org", "Вопрос о расписании"],
+  ]) {
+    await page.goto("/booking");
+    await page.getByRole("button", { name: "Консультация", exact: true }).click();
+    await page.getByRole("button", { name: /^10 декабря/ }).click();
+    await page.getByRole("button", { name: time, exact: true }).click();
+    await page.getByLabel("Имя", { exact: true }).fill(name);
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    if (comment) await page.getByLabel("Комментарий").fill(comment);
+    await page.getByRole("button", { name: "Подтвердить" }).click();
+    await page.getByRole("heading", { name: "Запись подтверждена" }).waitFor();
+  }
   await page.getByText("Консультация", { exact: true }).waitFor();
   const meetingTime = /10 декабря 2026.*11:30–12:00.*Europe\/Moscow/;
   await page.getByText(meetingTime).waitFor();
@@ -38,8 +45,25 @@ test("подтверждённая гостем встреча видна вла
   const endsAt = new Date("2026-12-10T09:00:00Z");
   await page.clock.fastForward(endsAt.getTime() - listOpened.getTime() - 1);
   await booking.waitFor({ state: "visible" });
+  const emails = page.getByRole("listitem").getByText(/@/);
+  const allGuests = ["vera@example.org", "yuri@example.net", "lee@example.net"];
+  assert.deepEqual(await emails.allTextContents(), allGuests);
+
+  const search = page.getByRole("searchbox", { name: "Поиск по имени или email" });
+  await search.fill("  еР  ");
+  assert.deepEqual(await emails.allTextContents(), ["vera@example.org"]);
+  await search.fill("   ");
+  assert.deepEqual(await emails.allTextContents(), allGuests);
+  await search.fill("@EXAMPLE.n");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
+  await search.fill("eRA");
+  assert.deepEqual(await emails.allTextContents(), ["vera@example.org", "lee@example.net"]);
+  await search.fill("");
+  assert.deepEqual(await emails.allTextContents(), allGuests);
+
   await page.clock.fastForward(1);
   await booking.waitFor({ state: "detached" });
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
   await page.clock.fastForward(14 * 24 * 60 * 60 * 1000);
   await page.getByText("Пока нет предстоящих встреч.", { exact: true }).waitFor();
 });
