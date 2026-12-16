@@ -4,7 +4,6 @@ import { chromium } from "playwright";
 
 test("владелец видит подтверждённые встречи до окончания и ищет их по имени или email", async (t) => {
   const browser = await chromium.launch();
-  t.after(() => browser.close());
   const context = await browser.newContext({
     baseURL: process.env.BOOKING_BASE_URL,
     timezoneId: "America/Los_Angeles",
@@ -12,6 +11,13 @@ test("владелец видит подтверждённые встречи д
   context.setDefaultTimeout(5000);
   const evidence = process.env.EVIDENCE_DIR;
   if (evidence) await context.tracing.start({ screenshots: true, snapshots: true });
+  t.after(async () => {
+    try {
+      if (evidence) await context.tracing.stop({ path: `${evidence}/upcoming.zip` });
+    } finally {
+      await browser.close();
+    }
+  });
   const page = await context.newPage();
 
   for (const [time, name, email, comment] of [
@@ -107,5 +113,4 @@ test("владелец видит подтверждённые встречи д
   assert.equal(await noMatches.count(), 0);
   assert.equal(await reset.count(), 0);
   assert.equal(await search.count(), 0);
-  if (evidence) await context.tracing.stop({ path: `${evidence}/upcoming.zip` });
 });
