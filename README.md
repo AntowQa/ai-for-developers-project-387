@@ -101,6 +101,19 @@ docker run --rm -p 127.0.0.1:9091:9091 -e PORT=9091 booking-387
 
 Проверки: `mise run check`. Та же команда запускается в GitHub Actions на каждый push.
 
+## OpenCode в GitHub Actions
+
+Владелец репозитория может попросить агента разобрать задачу или внести правки. Начните новый комментарий к issue, PR или строке diff с `/oc` или `/opencode` и напишите запрос через пробел.
+
+    /oc explain this issue
+    /opencode запусти скилл to-spec по обсуждению этого issue
+
+[Воркфлоу OpenCode](.github/workflows/opencode.yml) принимает только события `issue_comment` и `pull_request_review_comment` с действием `created`. Правки комментариев, сообщения ботов и PR из форков пропускаются. Для каждого номера issue или PR одновременно работает один агент. Лимит запуска — 20 минут.
+
+На раннере OpenCode CLI 2.5.1 использует модель `opencode/deepseek-v4.1-flash` и навыки из [`.agents/skills/`](.agents/skills/). Ответ появится в обсуждении, а правки — в отдельном PR для задачи или в ветке текущего PR. Статус и журнал доступны в [Actions → OpenCode](https://github.com/AntowQa/ai-for-developers-project-387/actions/workflows/opencode.yml).
+
+В [секретах Actions](https://github.com/AntowQa/ai-for-developers-project-387/settings/secrets/actions) нужны `OPENCODE_API_KEY` для модели и `AGENT_GITHUB_TOKEN` для отправки веток и создания PR. Выпустите короткоживущий fine-grained токен только для этого репозитория с правами `Contents` и `Pull requests` уровня `Read and write`. Для комментариев и задач используется встроенный `GITHUB_TOKEN`.
+
 ## Выпуски
 
 При каждом push в `main` release-please проверяет коммиты и при наличии изменений для выпуска обновляет release PR. После его слияния workflow создаёт тег и публикует GitHub Release. История выпусков первого проекта сохранена в [CHANGELOG.md](CHANGELOG.md).
