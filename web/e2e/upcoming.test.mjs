@@ -10,6 +10,8 @@ test("владелец видит подтверждённые встречи д
     timezoneId: "America/Los_Angeles",
   });
   context.setDefaultTimeout(5000);
+  const evidence = process.env.EVIDENCE_DIR;
+  if (evidence) await context.tracing.start({ screenshots: true, snapshots: true });
   const page = await context.newPage();
 
   for (const [time, name, email, comment] of [
@@ -64,6 +66,7 @@ test("владелец видит подтверждённые встречи д
   await search.fill("   ");
   assert.deepEqual(await emails.allTextContents(), allGuests);
   await search.fill("@EXAMPLE.n");
+  if (evidence) await page.screenshot({ path: `${evidence}/search.png`, fullPage: true });
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
   await search.fill("eRA");
   assert.deepEqual(await emails.allTextContents(), ["vera@example.org", "lee@example.net"]);
@@ -104,4 +107,5 @@ test("владелец видит подтверждённые встречи д
   assert.equal(await noMatches.count(), 0);
   assert.equal(await reset.count(), 0);
   assert.equal(await search.count(), 0);
+  if (evidence) await context.tracing.stop({ path: `${evidence}/upcoming.zip` });
 });

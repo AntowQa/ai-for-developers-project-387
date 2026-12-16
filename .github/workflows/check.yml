@@ -2,11 +2,41 @@ name: check
 
 on:
   push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EVIDENCE_DIR: ${{ github.workspace }}/browser-evidence
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify the tested commit
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          git rev-parse HEAD | tee "$EVIDENCE_DIR/sha.txt"
+          test "$(cat "$EVIDENCE_DIR/sha.txt")" = "$HEAD_SHA"
       - uses: jdx/mise-action@v5
-      - run: mise run check
+      - id: tests
+        run: |
+          mise run check 2>&1 | tee "$EVIDENCE_DIR/check.log"
+          test -s "$EVIDENCE_DIR/upcoming.zip"
+        shell: bash
+      - if: always()
+        run: echo "${{ steps.tests.outcome }}" > "$EVIDENCE_DIR/result.txt"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-${{ env.HEAD_SHA }}-${{ github.run_attempt }}
+          path: browser-evidence/
+          if-no-files-found: error
