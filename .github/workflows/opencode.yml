@@ -1,13 +1,16 @@
 name: OpenCode
-run-name: >-
-  ${{ github.event.comment.user.type == 'User' &&
+# The same expression gates the job and names the runs counted by pr-attempts.jq.
+# It returns false for ignored comments and a non-empty title for owner commands.
+run-name: &agent_request >-
+  ${{ github.triggering_actor == github.repository_owner &&
+      github.event.comment.user.type == 'User' &&
       github.event.comment.user.login == github.repository_owner &&
       github.actor == github.repository_owner &&
       (github.event.comment.body == '/oc' || startsWith(github.event.comment.body, '/oc ') ||
        github.event.comment.body == '/opencode' || startsWith(github.event.comment.body, '/opencode ')) &&
-      (github.event.pull_request.number || github.event.issue.pull_request) &&
-      format('OpenCode PR #{0}', github.event.pull_request.number || github.event.issue.number)
-      || 'OpenCode issue or ignored comment' }}
+      format('OpenCode {0} #{1}',
+             (github.event.pull_request.number || github.event.issue.pull_request) && 'PR' || 'issue',
+             github.event.pull_request.number || github.event.issue.number) }}
 
 on:
   issue_comment:
@@ -23,13 +26,7 @@ env:
 
 jobs:
   agent:
-    if: >-
-      github.triggering_actor == github.repository_owner &&
-      github.event.comment.user.type == 'User' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.actor == github.repository_owner &&
-      (github.event.comment.body == '/oc' || startsWith(github.event.comment.body, '/oc ') ||
-       github.event.comment.body == '/opencode' || startsWith(github.event.comment.body, '/opencode '))
+    if: *agent_request
     runs-on: ubuntu-latest
     timeout-minutes: 25
     concurrency:
@@ -78,6 +75,8 @@ jobs:
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          # Keep the trusted wrapper across the second checkout.
+          cp policy/scripts/run-agent.sh "$RUNNER_TEMP/run-agent.sh"
           echo "allowed=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
@@ -143,15 +142,11 @@ jobs:
           Не меняй workflows, секреты и настройки репозитория. Решение о слиянии оставь владельцу.
           EOF
           )
-          timeout --kill-after=20s 15m opencode run --standalone --auto --archived --format json \
+          bash "$RUNNER_TEMP/run-agent.sh" 15m opencode run --standalone --auto --archived --format json \
             --model opencode/deepseek-v4.1-flash \
             "$instructions
           $GITHUB_REPOSITORY #$NUMBER ($COMMENT_URL)
-          $COMMENT" > "$RUNNER_TEMP/events.jsonl" || {
-            code=$?
-            if [[ "$code" == 124 || "$code" == 137 ]]; then echo 'reason=timeout' >> "$GITHUB_OUTPUT"; fi
-            exit "$code"
-          }
+          $COMMENT" > "$RUNNER_TEMP/events.jsonl"
           jq -ers 'map(select(.type == "text")) | last | .part.text | select(length > 0)' \
             "$RUNNER_TEMP/events.jsonl" > "$RUNNER_TEMP/reply.md"
 
