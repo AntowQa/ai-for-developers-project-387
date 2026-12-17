@@ -5,6 +5,7 @@ root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 bash scripts/test-pr-budget.sh
+bash scripts/test-agent-timeout.sh
 
 export DATABASE_URL="${DATABASE_URL:-postgres://booking:booking@127.0.0.1:54330/booking?sslmode=disable}"
 

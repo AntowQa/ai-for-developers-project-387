@@ -64,7 +64,7 @@ test("владелец видит подтверждённые встречи д
   const foundCount = page.getByText(/^Найдено: \d+ из \d+$/);
   const searchStatus = page.getByRole("status");
   const assertFoundCount = async (text) => {
-    await foundCount.waitFor();
+    await page.getByText(text, { exact: true }).waitFor();
     assert.equal(await foundCount.textContent(), text);
     assert.equal(await searchStatus.count(), 1);
     assert.equal(await searchStatus.textContent(), text);
@@ -75,9 +75,7 @@ test("владелец видит подтверждённые встречи д
     assert.equal(await searchStatus.textContent(), "");
   };
 
-  assert.equal(await foundCount.count(), 0);
-  assert.equal(await searchStatus.count(), 1);
-  assert.equal(await searchStatus.textContent(), "");
+  await assertStatusCleared();
   const search = page.getByRole("searchbox", { name: "Поиск по имени или email" });
   await search.fill("ΚΩΣ");
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
@@ -123,12 +121,11 @@ test("владелец видит подтверждённые встречи д
   await yuriCard.getByText("Юрий ΚΩΣΤΑΣ", { exact: true }).waitFor();
 
   await page.clock.fastForward(1);
-  await booking.waitFor({ state: "detached" });
+  await assertFoundCount("Найдено: 1 из 2");
   assert.equal(await search.inputValue(), "Юрий");
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
   await yuriCard.getByRole("heading", { name: "Консультация", exact: true }).waitFor();
   await yuriCard.getByText("Юрий ΚΩΣΤΑΣ", { exact: true }).waitFor();
-  await assertFoundCount("Найдено: 1 из 2");
 
   await search.fill("");
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
