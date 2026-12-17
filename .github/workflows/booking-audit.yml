@@ -64,12 +64,20 @@ jobs:
         working-directory: ${{ runner.temp }}/audit
         timeout-minutes: 6
         env:
+          STATUS: ${{ steps.lookup.outputs.status }}
           PREVIOUS: ${{ steps.lookup.outputs.previous }}
           GH_TOKEN: ${{ steps.lookup.outputs.status == 'missing' && !steps.lookup.outputs.previous && secrets.GITHUB_TOKEN || '' }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}'
+          OPENCODE_CONFIG_CONTENT: >-
+            {"permissions":[
+              {"action":"*","resource":"*","effect":"deny"},
+              {"action":"edit","resource":"finding.md","effect":"allow"},
+              {"action":"shell","resource":"gh issue list --state all --limit 500 --json number,title,url","effect":"allow"},
+              {"action":"shell","resource":"bash create-finding.sh","effect":"allow"}
+            ]}
         run: |
           : "${OPENCODE_API_KEY:?Missing model key}"
+          cp "$GITHUB_WORKSPACE/scripts/create-finding.sh" .
           opencode run --standalone --auto --archived --format json \
             --model opencode/deepseek-v4.1-flash "
             Проведи аудит Календаря звонков в $GH_REPO. Отчёт из артефакта booking-audit-${GITHUB_RUN_ATTEMPT}:
@@ -80,13 +88,14 @@ jobs:
             При no_data данных недостаточно, исправление не подтверждено. При ok описание есть.
             В обоих случаях не вызывай инструменты. При missing нет непустого meta description
             в head исходного HTML. Если поиск уже дал ссылку, верни её без вызова инструментов.
-            Только при missing и пустом результате проверь через gh issue list --state all --limit 500
-            существующие обращения по той же проблеме, в том числе без маркера.
+            Только при missing и пустом результате проверь обращения по той же проблеме
+            точной командой gh issue list --state all --limit 500 --json number,title,url
             #22 — настройка проверки, не сама находка. Если нашёл дубль, верни ссылку.
-            Иначе создай ровно одно обращение через gh issue create --label needs-triage
-            с точной строкой $MARKER в теле. Укажи приложение, URL, факт из отчёта, предлагаемое
-            действие, способ проверки, имя артефакта и ссылку $RUN_URL. Решение за владельцем.
-            Используй только gh issue list/view/create. При ошибке поиска ничего не создавай.
+            При ошибке поиска ничего не создавай. Если дублей нет, запиши инструментом write
+            в finding.md описание проблемы, предлагаемое действие и способ проверки.
+            Решение за владельцем. Создай одно обращение точной командой bash create-finding.sh
+            Скрипт вызывает gh issue create, добавляет адрес приложения, факт, маркер и ссылку.
+            Другие команды запрещены. Не повторяй публикацию при ошибке.
             Верни по-русски краткий вывод и при missing полный URL найденного
             или созданного issue. Комментарии не пиши, вывод опубликует воркфлоу.
           " < /dev/null > "$RUNNER_TEMP/events.jsonl"
