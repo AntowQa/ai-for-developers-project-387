@@ -38,7 +38,7 @@ class BookingAuditTest(unittest.TestCase):
             gh = directory / 'gh'
             gh.write_text('#!/bin/sh\necho "$@" >> calls\n')
             gh.chmod(0o700)
-            (directory / 'finding.md').write_text('Добавить описание.')
+            (directory / 'finding.md').write_text('Описание отсутствует.')
             env = dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'], APP_URL='https://example.org',
                        MARKER='<!-- test -->', RUN_URL='https://example.org/run', GITHUB_RUN_ATTEMPT='1')
             for status, previous, allowed in [('no_data', '', False), ('ok', '', False),
@@ -51,5 +51,6 @@ class BookingAuditTest(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.assertIn('issue create --label needs-triage', calls[0])
             body = (directory / 'publication/body.md').read_text()
-            for expected in [env['MARKER'], env['RUN_URL'], 'booking-audit-1', 'Добавить описание.']:
+            for expected in [env['MARKER'], env['RUN_URL'], 'booking-audit-1', 'Описание отсутствует.',
+                             'Добавить непустой', 'Повторить аудит', '`ok`']:
                 self.assertIn(expected, body)
