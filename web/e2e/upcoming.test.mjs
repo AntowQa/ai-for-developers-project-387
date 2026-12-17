@@ -61,55 +61,101 @@ test("владелец видит подтверждённые встречи д
   const emails = page.getByRole("listitem").getByText(/@/);
   const allGuests = ["vera@example.org", "yuri@example.net", "lee@example.net"];
   assert.deepEqual(await emails.allTextContents(), allGuests);
+  const foundCount = page.getByText(/^Найдено: \d+ из \d+$/);
+  const searchStatus = page.getByRole("status");
+  const assertFoundCount = async (text) => {
+    await foundCount.waitFor();
+    assert.equal(await foundCount.textContent(), text);
+    assert.equal(await searchStatus.count(), 1);
+    assert.equal(await searchStatus.textContent(), text);
+  };
+  const assertStatusCleared = async () => {
+    assert.equal(await foundCount.count(), 0);
+    assert.equal(await searchStatus.count(), 1);
+    assert.equal(await searchStatus.textContent(), "");
+  };
 
+  assert.equal(await foundCount.count(), 0);
+  assert.equal(await searchStatus.count(), 1);
+  assert.equal(await searchStatus.textContent(), "");
   const search = page.getByRole("searchbox", { name: "Поиск по имени или email" });
   await search.fill("ΚΩΣ");
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await assertFoundCount("Найдено: 1 из 3");
   await search.fill(".*");
   assert.deepEqual(await emails.allTextContents(), []);
+  await assertFoundCount("Найдено: 0 из 3");
   await search.fill("  еР  ");
   assert.deepEqual(await emails.allTextContents(), ["vera@example.org"]);
+  await assertFoundCount("Найдено: 1 из 3");
   await search.fill("   ");
   assert.deepEqual(await emails.allTextContents(), allGuests);
+  await assertStatusCleared();
   await search.fill("@EXAMPLE.n");
   if (evidence) await page.screenshot({ path: `${evidence}/search.png`, fullPage: true });
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
+  await assertFoundCount("Найдено: 2 из 3");
   await search.fill("eRA");
   assert.deepEqual(await emails.allTextContents(), ["vera@example.org", "lee@example.net"]);
+  await assertFoundCount("Найдено: 2 из 3");
   await search.fill("");
   assert.deepEqual(await emails.allTextContents(), allGuests);
+  await assertStatusCleared();
 
-  const noMatches = page.getByRole("status").filter({ hasText: "Ничего не найдено" });
+  const noMatches = page.getByText("Ничего не найдено", { exact: true });
   const reset = page.getByRole("button", { name: "Сбросить поиск" });
   const empty = "Пока нет предстоящих встреч.";
   await search.fill("расписании");
   await noMatches.waitFor();
+  await assertFoundCount("Найдено: 0 из 3");
   assert.equal(await page.getByRole("list").count(), 0);
   assert.equal(await page.getByText(empty).count(), 0);
   await reset.click();
   assert.equal(await search.inputValue(), "");
   assert.deepEqual(await emails.allTextContents(), allGuests);
-
-  await page.clock.fastForward(1);
-  await booking.waitFor({ state: "detached" });
-  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
+  await assertStatusCleared();
 
   await search.fill("Юрий");
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await assertFoundCount("Найдено: 1 из 3");
+  const yuriCard = page.getByRole("listitem").filter({ hasText: "yuri@example.net" });
+  await yuriCard.getByRole("heading", { name: "Консультация", exact: true }).waitFor();
+  await yuriCard.getByText("Юрий ΚΩΣΤΑΣ", { exact: true }).waitFor();
+
+  await page.clock.fastForward(1);
+  await booking.waitFor({ state: "detached" });
+  assert.equal(await search.inputValue(), "Юрий");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await yuriCard.getByRole("heading", { name: "Консультация", exact: true }).waitFor();
+  await yuriCard.getByText("Юрий ΚΩΣΤΑΣ", { exact: true }).waitFor();
+  await assertFoundCount("Найдено: 1 из 2");
+
+  await search.fill("");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
+  await assertStatusCleared();
+
+  await search.fill("Юрий");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await assertFoundCount("Найдено: 1 из 2");
   await page.clock.fastForward(30 * 60 * 1000);
   await noMatches.waitFor();
+  await assertFoundCount("Найдено: 0 из 1");
   assert.equal(await search.inputValue(), "Юрий");
   assert.equal(await page.getByRole("list").count(), 0);
   await reset.click();
   assert.equal(await search.inputValue(), "");
   assert.deepEqual(await emails.allTextContents(), ["lee@example.net"]);
+  await assertStatusCleared();
 
   await search.fill("lee");
   assert.deepEqual(await emails.allTextContents(), ["lee@example.net"]);
+  await assertFoundCount("Найдено: 1 из 1");
   await unfiltered.getByText("lee@example.net", { exact: true }).waitFor();
   await page.clock.fastForward(30 * 60 * 1000);
   await page.getByText(empty, { exact: true }).waitFor();
   await unfiltered.getByText(empty, { exact: true }).waitFor();
+  assert.equal(await foundCount.count(), 0);
+  assert.equal(await searchStatus.count(), 0);
   assert.equal(await noMatches.count(), 0);
   assert.equal(await reset.count(), 0);
   assert.equal(await search.count(), 0);
