@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.0 (2026-12-17)
+
+
+### Features
+
+* **booking:** поиск предстоящих встреч по имени или email гостя ([#8](https://github.com/AntowQa/ai-for-developers-project-387/issues/8)) ([8254211](https://github.com/AntowQa/ai-for-developers-project-387/commit/82542112b86dc4ddd0f445526b4922609a6c0561))
+* **booking:** поиск предстоящих встреч по имени или email гостя ([#9](https://github.com/AntowQa/ai-for-developers-project-387/issues/9)) ([d37965c](https://github.com/AntowQa/ai-for-developers-project-387/commit/d37965cc2f7977d8a38b43ced97dba3f2bf0be0b))
+* **booking:** пустая выдача и сброс поиска встреч ([#10](https://github.com/AntowQa/ai-for-developers-project-387/issues/10)) ([e3cd55a](https://github.com/AntowQa/ai-for-developers-project-387/commit/e3cd55aafda7cf9fac9d3294a62807646cf18be4))
+* **owner:** показывать число найденных встреч ([#18](https://github.com/AntowQa/ai-for-developers-project-387/issues/18)) ([56d05a9](https://github.com/AntowQa/ai-for-developers-project-387/commit/56d05a9c71ab6e3ab3b4789a8cfd453a703e757c)), closes [#16](https://github.com/AntowQa/ai-for-developers-project-387/issues/16) [#17](https://github.com/AntowQa/ai-for-developers-project-387/issues/17) [#20](https://github.com/AntowQa/ai-for-developers-project-387/issues/20)
+
+
+### Bug Fixes
+
+* **booking:** поиск с учётом правил Unicode и проверка пустого календаря ([#9](https://github.com/AntowQa/ai-for-developers-project-387/issues/9), [#10](https://github.com/AntowQa/ai-for-developers-project-387/issues/10)) ([ece0162](https://github.com/AntowQa/ai-for-developers-project-387/commit/ece016244ca2d4ed1e37bdfa9dbc424b58477c36))
+* **ci:** гарантировать действие и способ проверки в задаче аудита ([#22](https://github.com/AntowQa/ai-for-developers-project-387/issues/22)) ([155671a](https://github.com/AntowQa/ai-for-developers-project-387/commit/155671aa91504b2e8fa4f3f390cc2c70a4729520)), closes [#26](https://github.com/AntowQa/ai-for-developers-project-387/issues/26)
+* **ci:** искать дубли в описаниях и обновлять только комментарий аудита ([#22](https://github.com/AntowQa/ai-for-developers-project-387/issues/22)) ([0098818](https://github.com/AntowQa/ai-for-developers-project-387/commit/00988181365de7d42ee5abf80adc47cde9326574))
+* **ci:** уточнить запуск OpenCode, авторевью и проверку счётчика ([#15](https://github.com/AntowQa/ai-for-developers-project-387/issues/15), [#18](https://github.com/AntowQa/ai-for-developers-project-387/issues/18)) ([f0a8c11](https://github.com/AntowQa/ai-for-developers-project-387/commit/f0a8c112c230c27ed7880aa89ad3d913256fc0a5))
+* **triage:** запросить выбор при конфликте меток состояния ([#1](https://github.com/AntowQa/ai-for-developers-project-387/issues/1)) ([e75c659](https://github.com/AntowQa/ai-for-developers-project-387/commit/e75c659d1379e04197b2b2c8e961895b2436f34c))
+* **triage:** запросить выбор при конфликте меток состояния ([#1](https://github.com/AntowQa/ai-for-developers-project-387/issues/1)) ([b2ae9c1](https://github.com/AntowQa/ai-for-developers-project-387/commit/b2ae9c161b1c72bd9657533c0160a7270f1d886e))
+
 ## [1.3.0](https://github.com/AntowQa/ai-for-developers-project-386/compare/v1.2.0...v1.3.0) (2026-12-08)
 
 
