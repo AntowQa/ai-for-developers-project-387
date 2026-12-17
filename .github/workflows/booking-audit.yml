@@ -51,13 +51,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          gh api --paginate --slurp "repos/$GH_REPO/issues?state=all&per_page=100" |
-            jq -r --arg marker "$MARKER" '
-              .[][] | select(.pull_request == null and .user.login == "github-actions[bot]")
-              | select(.body // "" | contains($marker)) | .html_url
-            ' > "$RUNNER_TEMP/matches"
           status=$(jq -er .status "$RUNNER_TEMP/audit/report.json")
-          echo "previous=$(head -1 "$RUNNER_TEMP/matches")" >> "$GITHUB_OUTPUT"
+          if [[ "$status" == missing ]]; then
+            gh api --paginate --slurp "repos/$GH_REPO/issues?state=all&per_page=100" |
+              python3 scripts/audit_issues.py lookup > "$RUNNER_TEMP/lookup.json"
+            previous=$(jq -r .previous "$RUNNER_TEMP/lookup.json")
+            echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          else
+            echo '{"candidates":[]}' > "$RUNNER_TEMP/lookup.json"
+          fi
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
       - name: Analyze the report and file only a new finding
@@ -72,7 +74,6 @@ jobs:
             {"permissions":[
               {"action":"*","resource":"*","effect":"deny"},
               {"action":"edit","resource":"finding.md","effect":"allow"},
-              {"action":"shell","resource":"gh issue list --state all --limit 500 --json number,title,url","effect":"allow"},
               {"action":"shell","resource":"bash create-finding.sh","effect":"allow"}
             ]}
         run: |
@@ -88,10 +89,11 @@ jobs:
             При no_data данных недостаточно, исправление не подтверждено. При ok описание есть.
             В обоих случаях не вызывай инструменты. При missing нет непустого meta description
             в head исходного HTML. Если поиск уже дал ссылку, верни её без вызова инструментов.
-            Только при missing и пустом результате проверь обращения по той же проблеме
-            точной командой gh issue list --state all --limit 500 --json number,title,url
-            #22 — настройка проверки, не сама находка. Если нашёл дубль, верни ссылку.
-            При ошибке поиска ничего не создавай. Если дублей нет, запиши инструментом write
+            Только при missing без маркера проверь похожие задачи по заголовкам и выдержкам
+            из описаний всех открытых и закрытых задач. Данные для поиска дублей:
+            $(jq -c '.candidates' "$RUNNER_TEMP/lookup.json")
+            Если уже есть задача об отсутствии meta description на странице записи,
+            верни её URL без вызова инструментов. Если дублей нет, запиши инструментом write
             в finding.md краткое описание проблемы по фактам из отчёта.
             Решение за владельцем. Создай одно обращение точной командой bash create-finding.sh
             Скрипт вызывает gh issue create, добавляет адрес, факт, предложение, проверку, маркер и ссылку.
@@ -118,10 +120,12 @@ jobs:
             test -n "$issue"
             test -z "$PREVIOUS" || test "$PREVIOUS" = "$issue"
             gh api "repos/$GH_REPO/issues/${issue##*/}" |
-              jq -e --arg marker "$MARKER" --arg url "$issue" '
+              jq -e --arg marker "$MARKER" --arg url "$issue" --slurpfile lookup lookup.json '
                 .html_url == $url and .pull_request == null and
-                (.user.login != "github-actions[bot]" or (.body | contains($marker)))
+                ((.user.login == "github-actions[bot]" and (.body // "" | contains($marker))) or
+                 any($lookup[0].candidates[]; .url == $url))
               '
           else
-            gh issue comment 22 --edit-last --create-if-none --body-file result.md
+            gh api --paginate --slurp "repos/$GH_REPO/issues/22/comments?per_page=100" > comments.json
+            python3 "$GITHUB_WORKSPACE/scripts/audit_issues.py" comment result.md < comments.json
           fi
