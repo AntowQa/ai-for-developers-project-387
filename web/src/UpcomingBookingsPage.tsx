@@ -71,9 +71,9 @@ export function UpcomingBookingsPage() {
           </label>
         )}
       </header>
-      {hasBookings && query && matchingBookings && bookings && (
-        <p role="status">
-          Найдено: {matchingBookings.length} из {bookings.length}
+      {hasBookings && bookings && matchingBookings && (
+        <p role="status" className={query ? undefined : "sr-only"}>
+          {query && `Найдено: ${matchingBookings.length} из ${bookings.length}`}
         </p>
       )}
       {failed && <p role="alert">Не удалось загрузить записи. Обновите страницу.</p>}
@@ -87,7 +87,7 @@ export function UpcomingBookingsPage() {
       )}
       {hasBookings && matchingBookings?.length === 0 && (
         <div className="panel flow">
-          <p role="status">Ничего не найдено</p>
+          <p>Ничего не найдено</p>
           <button type="button" className="button" onClick={() => setSearch("")}>
             Сбросить поиск
           </button>
