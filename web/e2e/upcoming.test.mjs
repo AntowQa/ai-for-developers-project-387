@@ -115,8 +115,22 @@ test("владелец видит подтверждённые встречи д
   assert.deepEqual(await emails.allTextContents(), allGuests);
   await assertStatusCleared();
 
+  await search.fill("Юрий");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await assertFoundCount("Найдено: 1 из 3");
+  const yuriCard = page.getByRole("listitem").filter({ hasText: "yuri@example.net" });
+  await yuriCard.getByRole("heading", { name: "Консультация", exact: true }).waitFor();
+  await yuriCard.getByText("Юрий ΚΩΣΤΑΣ", { exact: true }).waitFor();
+
   await page.clock.fastForward(1);
   await booking.waitFor({ state: "detached" });
+  assert.equal(await search.inputValue(), "Юрий");
+  assert.deepEqual(await emails.allTextContents(), ["yuri@example.net"]);
+  await yuriCard.getByRole("heading", { name: "Консультация", exact: true }).waitFor();
+  await yuriCard.getByText("Юрий ΚΩΣΤΑΣ", { exact: true }).waitFor();
+  await assertFoundCount("Найдено: 1 из 2");
+
+  await search.fill("");
   assert.deepEqual(await emails.allTextContents(), ["yuri@example.net", "lee@example.net"]);
   await assertStatusCleared();
 
