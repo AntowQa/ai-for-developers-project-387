@@ -43,9 +43,12 @@ def collect(url, directory):
             if (response.status == 200 and response.url == url
                     and response.headers.get_content_type() == 'text/html'):
                 html = response.read()
+                (directory / 'page.html').write_bytes(html)
                 report['status'] = inspect_page(html.decode('utf-8'))
-                if report['status'] != 'no_data':
-                    (directory / 'page.html').write_bytes(html)
+                if report['status'] == 'no_data':
+                    report['error'] = 'Expected a complete head and div#root'
+            else:
+                report['error'] = 'Unexpected status, redirect or content type'
     except (OSError, HTTPException, UnicodeError) as error:
         report['error'] = str(error)
     (directory / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
